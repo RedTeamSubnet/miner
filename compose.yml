@@ -1,6 +1,6 @@
 services:
   agent-miner:
-    image: redteamsubnet61/agent-miner:3.1.19-261219
+    image: redteamsubnet61/agent-miner:3.1.20-261219
     platform: linux/amd64
     build:
       context: .
