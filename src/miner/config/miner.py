@@ -8,7 +8,8 @@ else:
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
-from redteam_core.config import BaseConfig, ENV_PREFIX_MINER
+
+from .base import BaseConfig, ENV_PREFIX_MINER
 
 
 class MinerMainConfig(BaseConfig):

@@ -10,11 +10,10 @@ import time
 import bittensor as bt
 from cryptography.fernet import Fernet
 import requests
-from redteam_core import MainConfig
 import yaml
 
 from ._base import CoreApiClient, SubmissionStore
-from .config import MinerMainConfig
+from .config import BittensorConfig, MinerMainConfig
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +26,7 @@ _COMMIT_RE = re.compile(
 
 class Miner:
     def __init__(self):
-        self.config = MainConfig()
+        self.bittensor_config = BittensorConfig()
         self.miner_config = MinerMainConfig()
         self._stop_event = threading.Event()
         self.setup_logging()
@@ -46,9 +45,9 @@ class Miner:
     def setup_logging(self) -> None:
         bt.logging.enable_default()
         bt.logging.enable_info()
-        if self.config.BITTENSOR.LOGGING_LEVEL == "DEBUG":
+        if self.bittensor_config.LOGGING_LEVEL == "DEBUG":
             bt.logging.enable_debug()
-        elif self.config.BITTENSOR.LOGGING_LEVEL == "TRACE":
+        elif self.bittensor_config.LOGGING_LEVEL == "TRACE":
             bt.logging.enable_trace()
 
     def _create_bittensor_config(self) -> bt.Config:
@@ -60,8 +59,8 @@ class Miner:
         bt_config.wallet.hotkey = self.miner_config.HOTKEY_NAME
         if bt_config.subtensor is None:
             bt_config.subtensor = bt.Config()
-        bt_config.subtensor.network = self.config.BITTENSOR.SUBTENSOR_NETWORK
-        bt_config.netuid = self.config.BITTENSOR.SUBNET_NETUID
+        bt_config.subtensor.network = self.bittensor_config.SUBTENSOR_NETWORK
+        bt_config.netuid = self.bittensor_config.SUBNET_NETUID
         logger.info(
             f"Using Bittensor config: wallet={bt_config.wallet.path}/{bt_config.wallet.name}/{bt_config.wallet.hotkey}, "
             f"subtensor.network={bt_config.subtensor.network}, netuid={bt_config.netuid}"
@@ -72,7 +71,7 @@ class Miner:
         bt_config = self._create_bittensor_config()
         self.wallet = bt.Wallet(config=bt_config)
         self.subtensor = bt.Subtensor(config=bt_config)
-        self.metagraph = self.subtensor.metagraph(self.config.BITTENSOR.SUBNET_NETUID)
+        self.metagraph = self.subtensor.metagraph(self.bittensor_config.SUBNET_NETUID)
         self._check_registration()
 
     def _check_registration(self) -> None:
@@ -80,7 +79,7 @@ class Miner:
         if hotkey not in self.metagraph.hotkeys:
             raise RuntimeError(
                 f"Miner hotkey {hotkey} is not registered on subnet "
-                f"{self.config.BITTENSOR.SUBNET_NETUID}"
+                f"{self.bittensor_config.SUBNET_NETUID}"
             )
         self.my_subnet_uid = self.metagraph.hotkeys.index(hotkey)
 
