@@ -1,16 +1,22 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
+import threading
 import time
 
 import bittensor as bt
 from cryptography.fernet import Fernet
 import requests
+from redteam_core import MainConfig
 import yaml
 
-from ._base import BaseMiner, SubmissionStore
+from ._base import CoreApiClient, SubmissionStore
+from .config import MinerMainConfig
+
+logger = logging.getLogger(__name__)
 
 _COMMIT_RE = re.compile(
     r"^(?P<challenge>.{2,64})---(?P<username>[A-Za-z0-9][A-Za-z0-9_.-]{0,127})/"
@@ -19,12 +25,73 @@ _COMMIT_RE = re.compile(
 )
 
 
-class Miner(BaseMiner):
+class Miner:
     def __init__(self):
-        super().__init__()
-        self.submissions = SubmissionStore(self.miner_config.COMMIT_STORAGE_DIR)
+        self.config = MainConfig()
+        self.miner_config = MinerMainConfig()
+        self._stop_event = threading.Event()
+        self.setup_logging()
+        self.setup_bittensor_objects()
+        self.core_api = CoreApiClient(
+            self.miner_config.CORE_API_URL,
+            self.wallet,
+            timeout=self.miner_config.CORE_API_TIMEOUT,
+        )
+        self.submissions = SubmissionStore(
+            f"{self.miner_config.COMMIT_STORAGE_DIR}.submissions.json"
+        )
         self._registry_fingerprint: str | None = None
         self._last_metagraph_sync = time.monotonic()
+
+    def setup_logging(self) -> None:
+        bt.logging.enable_default()
+        bt.logging.enable_info()
+        if self.config.BITTENSOR.LOGGING_LEVEL == "DEBUG":
+            bt.logging.enable_debug()
+        elif self.config.BITTENSOR.LOGGING_LEVEL == "TRACE":
+            bt.logging.enable_trace()
+
+    def _create_bittensor_config(self) -> bt.Config:
+        bt_config = bt.Config()
+        if bt_config.wallet is None:
+            bt_config.wallet = bt.Config()
+        bt_config.wallet.path = self.miner_config.WALLET_DIR
+        bt_config.wallet.name = self.miner_config.WALLET_NAME
+        bt_config.wallet.hotkey = self.miner_config.HOTKEY_NAME
+        if bt_config.subtensor is None:
+            bt_config.subtensor = bt.Config()
+        bt_config.subtensor.network = self.config.BITTENSOR.SUBTENSOR_NETWORK
+        bt_config.netuid = self.config.BITTENSOR.SUBNET_NETUID
+        logger.info(
+            f"Using Bittensor config: wallet={bt_config.wallet.path}/{bt_config.wallet.name}/{bt_config.wallet.hotkey}, "
+            f"subtensor.network={bt_config.subtensor.network}, netuid={bt_config.netuid}"
+        )
+        return bt_config
+
+    def setup_bittensor_objects(self) -> None:
+        bt_config = self._create_bittensor_config()
+        self.wallet = bt.Wallet(config=bt_config)
+        self.subtensor = bt.Subtensor(config=bt_config)
+        self.metagraph = self.subtensor.metagraph(self.config.BITTENSOR.SUBNET_NETUID)
+        self._check_registration()
+
+    def _check_registration(self) -> None:
+        hotkey = self.wallet.hotkey.ss58_address
+        if hotkey not in self.metagraph.hotkeys:
+            raise RuntimeError(
+                f"Miner hotkey {hotkey} is not registered on subnet "
+                f"{self.config.BITTENSOR.SUBNET_NETUID}"
+            )
+        self.my_subnet_uid = self.metagraph.hotkeys.index(hotkey)
+
+    def stop(self) -> None:
+        self._stop_event.set()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.stop()
 
     def _load_active_commits(self) -> dict[str, str]:
         path = self.miner_config.COMMIT_FILE_PATH
@@ -163,32 +230,26 @@ class Miner(BaseMiner):
         # Fail fast on invalid local configuration before entering retry mode.
         self._docker_username(self._load_active_commits())
         self._load_pat()
-        retry_delay = self.miner_config.SYNC_INTERVAL
+        # One-time job: exit 0 once every active commit is submitted.
         while not self._stop_event.is_set():
             try:
                 self._sync_metagraph_if_due()
                 self.sync_once()
                 bt.logging.success("All commits submitted; shutting down.")
-                self._stop_event.set()
+                return
             except requests.HTTPError as err:
-                status = err.response.status_code if err.response is not None else None
-                detail = err.response.text if err.response is not None else str(err)
+                response = err.response
+                status = response.status_code if response is not None else None
+                detail = response.text if response is not None else str(err)
                 if status is not None and status < 500 and status not in {409, 429}:
                     raise RuntimeError(
                         f"Core API rejected request ({status}): {detail}"
                     ) from err
                 bt.logging.error(f"Core API sync failed; retrying: {detail}")
-                retry_delay = min(
-                    max(self.miner_config.SYNC_INTERVAL, retry_delay * 2),
-                    self.miner_config.MAX_RETRY_DELAY,
-                )
             except requests.RequestException as err:
                 bt.logging.error(f"Network sync failed; retrying: {err}")
-                retry_delay = min(
-                    max(self.miner_config.SYNC_INTERVAL, retry_delay * 2),
-                    self.miner_config.MAX_RETRY_DELAY,
-                )
-            self._stop_event.wait(retry_delay)
+            # Flat retry delay (MAX_RETRY_DELAY, default 300s).
+            self._stop_event.wait(self.miner_config.MAX_RETRY_DELAY)
 
 
 __all__ = ["Miner"]

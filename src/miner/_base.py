@@ -2,20 +2,14 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 from pathlib import Path
-import threading
 from typing import Any
-import logging
 
 import bittensor as bt
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 import requests
-from redteam_core import MainConfig
-
-from .config import MinerMainConfig
-
-logger = logging.getLogger(__name__)
 
 
 class CoreApiClient:
@@ -141,95 +135,28 @@ class CoreApiClient:
 
 
 class SubmissionStore:
+    """Local submission state. `path` is the state file itself."""
+
     def __init__(self, path: str):
         self.path = Path(path)
-        self.submission_path = self.path.with_suffix(
-            self.path.suffix + ".submissions.json"
-        )
         self.entries: dict[str, dict[str, Any]] = {}
         self.load()
 
     def load(self) -> None:
-        if not self.submission_path.exists():
+        if not self.path.exists():
             return
-        payload = json.loads(self.submission_path.read_text(encoding="utf-8"))
+        payload = json.loads(self.path.read_text(encoding="utf-8"))
         if not isinstance(payload.get("submissions"), dict):
-            raise ValueError(f"Invalid submission state file: {self.submission_path}")
+            raise ValueError(f"Invalid submission state file: {self.path}")
         self.entries = payload["submissions"]
 
     def save(self) -> None:
-        self.submission_path.parent.mkdir(parents=True, exist_ok=True)
-
-        with self.submission_path.open("w", encoding="utf-8") as f:
-            json.dump(
-                {"submissions": self.entries},
-                f,
-                sort_keys=True,
-            )
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        # State holds plain commits: owner-only, also when the file already exists.
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.chmod(self.path, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"submissions": self.entries}, f, sort_keys=True)
 
 
-class BaseMiner:
-    def __init__(self):
-        self.config = MainConfig()
-        self.miner_config = MinerMainConfig()
-        self._stop_event = threading.Event()
-        self.setup_logging()
-        self.setup_bittensor_objects()
-        self.core_api = CoreApiClient(
-            self.miner_config.CORE_API_URL,
-            self.wallet,
-            timeout=self.miner_config.CORE_API_TIMEOUT,
-        )
-
-    def setup_logging(self) -> None:
-        bt.logging.enable_default()
-        bt.logging.enable_info()
-        if self.config.BITTENSOR.LOGGING_LEVEL == "DEBUG":
-            bt.logging.enable_debug()
-        elif self.config.BITTENSOR.LOGGING_LEVEL == "TRACE":
-            bt.logging.enable_trace()
-
-    def _create_bittensor_config(self) -> bt.Config:
-        bt_config = bt.Config()
-        if bt_config.wallet is None:
-            bt_config.wallet = bt.Config()
-        bt_config.wallet.path = self.miner_config.WALLET_DIR
-        bt_config.wallet.name = self.miner_config.WALLET_NAME
-        bt_config.wallet.hotkey = self.miner_config.HOTKEY_NAME
-        if bt_config.subtensor is None:
-            bt_config.subtensor = bt.Config()
-        bt_config.subtensor.network = self.config.BITTENSOR.SUBTENSOR_NETWORK
-        bt_config.netuid = self.config.BITTENSOR.SUBNET_NETUID
-        logger.info(
-            f"Using Bittensor config: wallet={bt_config.wallet.path}/{bt_config.wallet.name}/{bt_config.wallet.hotkey}, "
-            f"subtensor.network={bt_config.subtensor.network}, netuid={bt_config.netuid}"
-        )
-        return bt_config
-
-    def setup_bittensor_objects(self) -> None:
-        bt_config = self._create_bittensor_config()
-        self.wallet = bt.Wallet(config=bt_config)
-        self.subtensor = bt.Subtensor(config=bt_config)
-        self.metagraph = self.subtensor.metagraph(self.config.BITTENSOR.SUBNET_NETUID)
-        self._check_registration()
-
-    def _check_registration(self) -> None:
-        hotkey = self.wallet.hotkey.ss58_address
-        if hotkey not in self.metagraph.hotkeys:
-            raise RuntimeError(
-                f"Miner hotkey {hotkey} is not registered on subnet "
-                f"{self.config.BITTENSOR.SUBNET_NETUID}"
-            )
-        self.my_subnet_uid = self.metagraph.hotkeys.index(hotkey)
-
-    def stop(self) -> None:
-        self._stop_event.set()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        self.stop()
-
-
-__all__ = ["BaseMiner", "CoreApiClient", "SubmissionStore"]
+__all__ = ["CoreApiClient", "SubmissionStore"]

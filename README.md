@@ -227,7 +227,7 @@ agent-miner/
 ├── src/miner/               # Miner package
 │   ├── __main__.py          # Entrypoint: Miner().run()
 │   ├── __version__.py       # Version string
-│   ├── _base.py             # BaseMiner, CoreApiClient, SubmissionStore
+│   ├── _base.py             # CoreApiClient, SubmissionStore
 │   ├── _core.py             # Miner implementation (sync, submit, reveal)
 │   └── config/
 │       └── miner.py         # MinerMainConfig (pydantic settings)
