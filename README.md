@@ -156,14 +156,14 @@ DEBUG=false
 
 ## -- Subnet configs -- ##
 # ! WARNING: Do not use `~` character, it will not be expand properly! Use absolute path or ${HOME} instead:
-RT_BTCLI_WALLET_DIR="${HOME}/.bittensor/wallets" # !!! CHANGE THIS TO REAL WALLET DIRECTORY !!!
+RT_BT_WALLETS_DIR="${HOME}/.bittensor/wallets" # !!! CHANGE THIS TO REAL WALLET DIRECTORY !!!
 # RT_BT_SUBNET_NETUID=61
 
 
 ## - Miner configs -- ##
 RT_MINER_WALLET_NAME="miner" # !!! CHANGE THIS TO REAL MINER WALLET NAME !!!
 RT_MINER_HOTKEY_NAME="default" # !!! CHANGE THIS TO REAL MINER HOTKEY NAME !!!
-# RT_MINER_CORE_API_URL="https://storage-api.theredteam.io/api/v1"
+# RT_CORE_API_URL="https://storage-api.theredteam.io/api/v1"
 # RT_MINER_SYNC_INTERVAL=86400
 # RT_MINER_DATA_DIR="/var/lib/agent-miner"
 # RT_MINER_CONFIG_DIR="/etc/agent-miner"
@@ -201,18 +201,25 @@ Store your Docker Hub personal access token (PAT) in this file. The miner uses i
 
 ### 📋 Configuration reference
 
-All configuration is loaded via environment variables with the `RT_MINER_` prefix (see [`src/miner/config/miner.py`](./src/miner/config/miner.py)).
+Names match the stack `.env.example`: Bittensor settings use `RT_BT_*` ([`src/miner/config/bittensor.py`](./src/miner/config/bittensor.py)), miner settings use `RT_MINER_*` and `RT_CORE_API_URL` ([`src/miner/config/miner.py`](./src/miner/config/miner.py)).
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `RT_BTCLI_WALLET_DIR` | `~/.bittensor/wallets` | Bittensor wallet directory |
+| `RT_BT_SUBTENSOR_WS_SCHEME` | `wss` | Subtensor websocket scheme (used when `RT_BT_SUBTENSOR_NETWORK` is unset) |
+| `RT_BT_SUBTENSOR_HOST` | `entrypoint-finney.opentensor.ai` | Subtensor host (used when `RT_BT_SUBTENSOR_NETWORK` is unset) |
+| `RT_BT_SUBTENSOR_WS_PORT` | `443` | Subtensor port (used when `RT_BT_SUBTENSOR_NETWORK` is unset) |
+| `RT_BT_SUBTENSOR_NETWORK` | `wss://entrypoint-finney.opentensor.ai:443` | Full subtensor endpoint |
+| `RT_BT_SUBNET_NETUID` | `61` | Subnet NetUID |
+| `RT_BT_LOGGING_LEVEL` | `INFO` | DEBUG / INFO / WARNING / ERROR / CRITICAL |
+| `RT_BT_WALLETS_DIR` | `~/.bittensor/wallets` | Bittensor wallet directory |
 | `RT_MINER_WALLET_NAME` | `miner` | Wallet name |
 | `RT_MINER_HOTKEY_NAME` | `default` | Hotkey name |
 | `RT_MINER_DATA_DIR` | `/var/lib/agent-miner` | Data directory for submission state |
+| `RT_MINER_LOGS_DIR` | `/var/log/agent-miner` | Logs directory (declared for the stack; the miner logs to stdout) |
 | `RT_MINER_CONFIG_DIR` | `/etc/agent-miner` | Config directory (commit file, PAT file) |
 | `RT_MINER_COMMIT_FILE_PATH` | `{config_dir}/active_commit.yaml` | Path to active commit file |
 | `RT_MINER_PAT_FILE_PATH` | `{config_dir}/personal_access_token.txt` | Path to Docker Hub PAT file |
-| `RT_MINER_CORE_API_URL` | `https://storage-api.theredteam.io/api/v1` | RedTeam Core API base URL |
+| `RT_CORE_API_URL` | `https://storage-api.theredteam.io/api/v1` | RedTeam Core API base URL |
 | `RT_MINER_CORE_API_TIMEOUT` | `10.0` | Core API request timeout in seconds (max 120) |
 | `RT_MINER_SYNC_INTERVAL` | `86400` | Sync loop interval in seconds (max 86400) |
 | `RT_MINER_METAGRAPH_SYNC_INTERVAL` | `600` | Metagraph refresh interval in seconds |

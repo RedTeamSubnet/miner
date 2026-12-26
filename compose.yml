@@ -9,12 +9,12 @@ services:
     environment:
       TERM: ${TERM:-xterm}
       TZ: ${TZ:-UTC}
-      RT_BTCLI_WALLET_DIR: "${RT_BTCLI_WALLET_DIR:?error}"
+      RT_BT_WALLETS_DIR: "${RT_BT_WALLETS_DIR:?error}"
       RT_MINER_WALLET_NAME: ${RT_MINER_WALLET_NAME:?error}
       RT_MINER_HOTKEY_NAME: ${RT_MINER_HOTKEY_NAME:?error}
       RT_MINER_CONFIG_DIR: /etc/agent-miner/config/
     volumes:
-      - "${RT_BTCLI_WALLET_DIR:?error}:${RT_BTCLI_WALLET_DIR:?error}"
+      - "${RT_BT_WALLETS_DIR:?error}:${RT_BT_WALLETS_DIR:?error}"
       - "./volumes/configs/agent-miner:/etc/agent-miner/config/"
       - "./volumes/storage/agent-miner/logs:/var/log/agent-miner"
       - "./volumes/storage/agent-miner/data:/var/lib/agent-miner"

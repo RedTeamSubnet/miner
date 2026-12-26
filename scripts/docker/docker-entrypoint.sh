@@ -4,7 +4,7 @@ set -euo pipefail
 
 echo "[INFO]: Running '${RT_MINER_SLUG}' docker-entrypoint.sh..."
 
-_wallet_dir="${RT_BTCLI_WALLET_DIR:-${RT_BTCLI_DATA_DIR:-/var/lib/sidecar-btcli}/wallets}"
+_wallet_dir="${RT_BT_WALLETS_DIR:-${RT_BTCLI_DATA_DIR:-/var/lib/sidecar-btcli}/wallets}"
 
 
 _run()

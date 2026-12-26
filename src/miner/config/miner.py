@@ -13,14 +13,12 @@ from .base import BaseConfig, ENV_PREFIX_MINER
 
 
 class MinerMainConfig(BaseConfig):
-    WALLET_DIR: str = Field(
-        default="~/.bittensor/wallets",
-        min_length=2,
-        validation_alias="RT_BTCLI_WALLET_DIR",
-    )
+    """Miner settings. Env names follow the stack `.env.example` (`RT_MINER_*`, plus `RT_CORE_API_URL`)."""
+
     WALLET_NAME: str = Field(default="miner", min_length=1)
     HOTKEY_NAME: str = Field(default="default", min_length=1)
     DATA_DIR: str = Field(default="/var/lib/agent-miner", min_length=1)
+    LOGS_DIR: str = Field(default="/var/log/agent-miner", min_length=1)
     CONFIG_DIR: str = Field(default="/etc/agent-miner", min_length=1)
     COMMIT_STORAGE_DIR: str = Field(default="{data_dir}/commits", min_length=3)
     COMMIT_FILE_PATH: str | None = Field(
@@ -32,6 +30,7 @@ class MinerMainConfig(BaseConfig):
     CORE_API_URL: str = Field(
         default="https://storage-api.theredteam.io/api/v1",
         min_length=8,
+        validation_alias="RT_CORE_API_URL",
     )
     CORE_API_TIMEOUT: float = Field(default=10.0, gt=0, le=120)
     SYNC_INTERVAL: float = Field(default=3600 * 24, gt=0, le=3600 * 24)
@@ -40,8 +39,8 @@ class MinerMainConfig(BaseConfig):
 
     @model_validator(mode="after")
     def _resolve_paths(self) -> Self:
-        self.WALLET_DIR = os.path.expanduser(self.WALLET_DIR)
         self.DATA_DIR = os.path.expanduser(self.DATA_DIR)
+        self.LOGS_DIR = os.path.expanduser(self.LOGS_DIR)
         self.CONFIG_DIR = os.path.expanduser(self.CONFIG_DIR)
 
         if "{data_dir}" in self.COMMIT_STORAGE_DIR:

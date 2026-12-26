@@ -54,7 +54,7 @@ class Miner:
         bt_config = bt.Config()
         if bt_config.wallet is None:
             bt_config.wallet = bt.Config()
-        bt_config.wallet.path = self.miner_config.WALLET_DIR
+        bt_config.wallet.path = self.bittensor_config.WALLETS_DIR
         bt_config.wallet.name = self.miner_config.WALLET_NAME
         bt_config.wallet.hotkey = self.miner_config.HOTKEY_NAME
         if bt_config.subtensor is None:

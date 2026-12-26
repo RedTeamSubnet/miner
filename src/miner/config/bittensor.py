@@ -1,3 +1,4 @@
+import os
 import sys
 
 if sys.version_info >= (3, 11):
@@ -14,19 +15,29 @@ _VALID_LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
 class BittensorConfig(BaseConfig):
-    """Bittensor network settings. Env: RT_BT_SUBTENSOR_NETWORK, RT_BT_SUBNET_NETUID, RT_BT_LOGGING_LEVEL."""
+    """Bittensor settings, same names as the stack `.env.example` (`RT_BT_*`)."""
 
-    SUBTENSOR_NETWORK: str = Field(
-        default="wss://entrypoint-finney.opentensor.ai:443",
-        description="Bittensor network to connect to",
+    SUBTENSOR_WS_SCHEME: str = Field(default="wss", min_length=2)
+    SUBTENSOR_HOST: str = Field(default="entrypoint-finney.opentensor.ai", min_length=1)
+    SUBTENSOR_WS_PORT: int = Field(default=443, gt=0, le=65535)
+    SUBTENSOR_NETWORK: str | None = Field(
+        default=None,
+        description="Full subtensor endpoint. Built from SCHEME/HOST/WS_PORT when unset.",
     )
+    SUBNET_NETUID: int = Field(default=61, description="Subnet NetUID", gt=0, lt=256)
+    WALLETS_DIR: str = Field(default="~/.bittensor/wallets", min_length=2)
     LOGGING_LEVEL: str = Field(
         default="INFO", description="Logging level (DEBUG/INFO/WARNING/ERROR/CRITICAL)"
     )
-    SUBNET_NETUID: int = Field(default=61, description="Subnet NetUID", gt=0, lt=256)
 
     @model_validator(mode="after")
-    def validate_level(self) -> Self:
+    def _resolve(self) -> Self:
+        if self.SUBTENSOR_NETWORK is None:
+            self.SUBTENSOR_NETWORK = (
+                f"{self.SUBTENSOR_WS_SCHEME}://{self.SUBTENSOR_HOST}:{self.SUBTENSOR_WS_PORT}"
+            )
+        self.WALLETS_DIR = os.path.expanduser(self.WALLETS_DIR)
+
         v_upper = self.LOGGING_LEVEL.upper()
         if v_upper not in _VALID_LOG_LEVELS:
             raise ValueError(
