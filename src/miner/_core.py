@@ -43,36 +43,43 @@ class Miner:
         self._last_metagraph_sync = time.monotonic()
 
     def setup_logging(self) -> None:
-        bt.logging.enable_default()
-        bt.logging.enable_info()
-        if self.bittensor_config.LOGGING_LEVEL == "DEBUG":
-            bt.logging.enable_debug()
-        elif self.bittensor_config.LOGGING_LEVEL == "TRACE":
-            bt.logging.enable_trace()
-
-    def _create_bittensor_config(self) -> bt.Config:
-        bt_config = bt.Config()
-        if bt_config.wallet is None:
-            bt_config.wallet = bt.Config()
-        bt_config.wallet.path = self.bittensor_config.WALLETS_DIR
-        bt_config.wallet.name = self.miner_config.WALLET_NAME
-        bt_config.wallet.hotkey = self.miner_config.HOTKEY_NAME
-        if bt_config.subtensor is None:
-            bt_config.subtensor = bt.Config()
-        bt_config.subtensor.network = self.bittensor_config.SUBTENSOR_NETWORK
-        bt_config.netuid = self.bittensor_config.SUBNET_NETUID
-        logger.info(
-            f"Using Bittensor config: wallet={bt_config.wallet.path}/{bt_config.wallet.name}/{bt_config.wallet.hotkey}, "
-            f"subtensor.network={bt_config.subtensor.network}, netuid={bt_config.netuid}"
+        # bittensor v11 removed bt.logging; use stdlib logging under the 'bittensor' namespace.
+        level_name = self.bittensor_config.LOGGING_LEVEL
+        level = logging.DEBUG if level_name in ("DEBUG", "TRACE") else getattr(
+            logging, level_name, logging.INFO
         )
-        return bt_config
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+        )
+        logging.getLogger("bittensor").setLevel(level)
+        logging.getLogger(__name__.split(".")[0]).setLevel(level)
 
     def setup_bittensor_objects(self) -> None:
-        bt_config = self._create_bittensor_config()
-        self.wallet = bt.Wallet(config=bt_config)
-        self.subtensor = bt.Subtensor(config=bt_config)
-        self.metagraph = self.subtensor.metagraph(self.bittensor_config.SUBNET_NETUID)
+        logger.info(
+            f"Using Bittensor config: wallet={self.bittensor_config.WALLETS_DIR}/"
+            f"{self.miner_config.WALLET_NAME}/{self.miner_config.HOTKEY_NAME}, "
+            f"network={self.bittensor_config.SUBTENSOR_NETWORK}, "
+            f"netuid={self.bittensor_config.SUBNET_NETUID}"
+        )
+        self.wallet = bt.Wallet(
+            name=self.miner_config.WALLET_NAME,
+            hotkey=self.miner_config.HOTKEY_NAME,
+            path=self.bittensor_config.WALLETS_DIR,
+        )
+        self.subtensor = bt.Subtensor(network=self.bittensor_config.SUBTENSOR_NETWORK)
+        self.metagraph = self._fetch_metagraph()
         self._check_registration()
+
+    def _fetch_metagraph(self):
+        metagraph = self.subtensor.subnets.metagraph(
+            netuid=self.bittensor_config.SUBNET_NETUID
+        )
+        if metagraph is None:
+            raise RuntimeError(
+                f"Subnet {self.bittensor_config.SUBNET_NETUID} does not exist"
+            )
+        return metagraph
 
     def _check_registration(self) -> None:
         hotkey = self.wallet.hotkey.ss58_address
@@ -175,7 +182,7 @@ class Miner:
         self._verify_docker_access(username, pat, commits)
         self.core_api.upsert_registry(username, pat)
         self._registry_fingerprint = fingerprint
-        bt.logging.success("Docker registry credentials synced to Core API.")
+        logger.info("Docker registry credentials synced to Core API.")
 
     def _new_pending(self, challenge: str, plain_commit: str) -> dict[str, str]:
         key = Fernet.generate_key()
@@ -206,7 +213,7 @@ class Miner:
             pending["state"] = state
             pending["committed_at"] = result["committed_at"]
             self.submissions.save()
-            bt.logging.success(f"Submitted commit for challenge {challenge}.")
+            logger.info(f"Submitted commit for challenge {challenge}.")
 
     def sync_once(self) -> None:
         commits = self._load_active_commits()
@@ -221,7 +228,7 @@ class Miner:
             < self.miner_config.METAGRAPH_SYNC_INTERVAL
         ):
             return
-        self.metagraph.sync(subtensor=self.subtensor)
+        self.metagraph = self._fetch_metagraph()
         self._check_registration()
         self._last_metagraph_sync = time.monotonic()
 
@@ -234,7 +241,7 @@ class Miner:
             try:
                 self._sync_metagraph_if_due()
                 self.sync_once()
-                bt.logging.success("All commits submitted; shutting down.")
+                logger.info("All commits submitted; shutting down.")
                 return
             except requests.HTTPError as err:
                 response = err.response
@@ -244,9 +251,9 @@ class Miner:
                     raise RuntimeError(
                         f"Core API rejected request ({status}): {detail}"
                     ) from err
-                bt.logging.error(f"Core API sync failed; retrying: {detail}")
+                logger.error(f"Core API sync failed; retrying: {detail}")
             except requests.RequestException as err:
-                bt.logging.error(f"Network sync failed; retrying: {err}")
+                logger.error(f"Network sync failed; retrying: {err}")
             # Flat retry delay (MAX_RETRY_DELAY, default 300s).
             self._stop_event.wait(self.miner_config.MAX_RETRY_DELAY)
 

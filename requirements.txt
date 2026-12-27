@@ -1,6 +1,6 @@
 requests>=2.32.0,<3.0.0
 cryptography>=45.0.0,<47.0.0
-bittensor>=10.3.0,<10.4.0
+bittensor==11.3.17
 pydantic>=2.7.0,<3.0.0
 pydantic-settings>=2.3.0,<3.0.0
 typing-extensions>=4.12.0
