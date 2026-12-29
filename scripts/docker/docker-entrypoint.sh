@@ -74,7 +74,7 @@ main()
 	_fix_wallet_parent_dirs
 	find "${_wallet_dir}" \
 		"${RT_HOME_DIR}" \
-		"${RT_MINER_CONFIGS_DIR}" \
+		"${RT_MINER_CONFIG_DIR}" \
 		"${RT_MINER_DATA_DIR}" \
 		"${RT_MINER_LOGS_DIR}" \
 		"${RT_MINER_TMP_DIR}" \
@@ -87,7 +87,7 @@ main()
 		\) -prune -o -print0 | \
 			sudo xargs -0 chown -c "${USER}:${GROUP}" || exit 2
 
-	find "${RT_MINER_DIR}" "${RT_MINER_CONFIGS_DIR}" "${RT_MINER_DATA_DIR}" \
+	find "${RT_MINER_DIR}" "${RT_MINER_CONFIG_DIR}" "${RT_MINER_DATA_DIR}" \
 		\( \
 			-type d -name ".git" -o \
 			-type d -name ".venv" -o \
@@ -97,7 +97,7 @@ main()
 		\) -prune -o -type d -exec \
 			sudo chmod 770 {} + || exit 2
 
-	find "${RT_MINER_DIR}" "${RT_MINER_CONFIGS_DIR}" "${RT_MINER_DATA_DIR}" \
+	find "${RT_MINER_DIR}" "${RT_MINER_CONFIG_DIR}" "${RT_MINER_DATA_DIR}" \
 		\( \
 			-type d -name ".git" -o \
 			-type d -name ".venv" -o \
@@ -108,7 +108,7 @@ main()
 		\) -prune -o -type f -exec \
 			sudo chmod 660 {} + || exit 2
 
-	find "${RT_MINER_DIR}" "${RT_MINER_CONFIGS_DIR}" "${RT_MINER_DATA_DIR}" \
+	find "${RT_MINER_DIR}" "${RT_MINER_CONFIG_DIR}" "${RT_MINER_DATA_DIR}" \
 		\( \
 			-type d -name ".git" -o \
 			-type d -name ".venv" -o \

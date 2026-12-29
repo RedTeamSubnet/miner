@@ -54,7 +54,7 @@ services:
     environment:
       RT_BT_SUBTENSOR_NETWORK: "ws://subtensor:9944"
       RT_BTCLI_DATA_DIR: "${RT_BTCLI_DATA_DIR:-/var/lib/sidecar-btcli}"
-      RT_BTCLI_WALLET_DIR: "${RT_BTCLI_DATA_DIR:-/var/lib/sidecar-btcli}/wallets"
+      RT_BT_WALLETS_DIR: "${RT_BTCLI_DATA_DIR:-/var/lib/sidecar-btcli}/wallets"
     env_file:
       - path: .env
         required: false

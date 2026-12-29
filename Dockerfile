@@ -43,11 +43,10 @@ ARG RT_MINER_SLUG
 
 ARG RT_HOME_DIR="/app"
 ARG RT_MINER_DIR="${RT_HOME_DIR}/${RT_MINER_SLUG}"
-ARG RT_MINER_CONFIGS_DIR="/etc/${RT_MINER_SLUG}"
+ARG RT_MINER_CONFIG_DIR="/etc/${RT_MINER_SLUG}"
 ARG RT_MINER_DATA_DIR="/var/lib/${RT_MINER_SLUG}"
 ARG RT_MINER_LOGS_DIR="/var/log/${RT_MINER_SLUG}"
 ARG RT_MINER_TMP_DIR="/tmp/${RT_MINER_SLUG}"
-ARG RT_MINER_WALLET_DIR="/var/lib/sidecar-btcli/wallets"
 ## IMPORTANT!: Get hashed password from build-arg!
 ## echo "RT_MINER_PASSWORD123" | openssl passwd -6 -stdin
 ARG HASH_PASSWORD="\$6\$XxZ/TnkF4sofI6SM\$4nT08cDz/hu1Urzfxl3fT2BgLDweYtSVwEI7XCaYpI.KLOvzsvO3PAPzLPBje.lNwTOpZ2Y.MvYzNeRmqRgkc/"
@@ -59,11 +58,10 @@ ARG GROUP=rt-group
 ENV RT_MINER_SLUG="${RT_MINER_SLUG}" \
 	RT_HOME_DIR="${RT_HOME_DIR}" \
 	RT_MINER_DIR="${RT_MINER_DIR}" \
-	RT_MINER_CONFIGS_DIR="${RT_MINER_CONFIGS_DIR}" \
+	RT_MINER_CONFIG_DIR="${RT_MINER_CONFIG_DIR}" \
 	RT_MINER_DATA_DIR="${RT_MINER_DATA_DIR}" \
 	RT_MINER_LOGS_DIR="${RT_MINER_LOGS_DIR}" \
 	RT_MINER_TMP_DIR="${RT_MINER_TMP_DIR}" \
-	RT_MINER_WALLET_DIR="${RT_MINER_WALLET_DIR}" \
 	UID=${UID} \
 	GID=${GID} \
 	USER=${USER} \
@@ -113,18 +111,18 @@ RUN --mount=type=secret,id=HASH_PASSWORD \
 	echo -e "alias ll='ls -alhF --group-directories-first --color=auto'\n" >> "/home/${USER}/.bashrc" && \
 	rm -rfv /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/* /root/.cache/* "/home/${USER}/.cache/*" && \
 	mkdir -pv "${RT_MINER_DIR}" \
-		"${RT_MINER_CONFIGS_DIR}" \
+		"${RT_MINER_CONFIG_DIR}" \
 		"${RT_MINER_DATA_DIR}" \
 		"${RT_MINER_LOGS_DIR}" \
 		"${RT_MINER_TMP_DIR}" && \
 	chown -Rc "${USER}:${GROUP}" \
 		"${RT_HOME_DIR}" \
-		"${RT_MINER_CONFIGS_DIR}" \
+		"${RT_MINER_CONFIG_DIR}" \
 		"${RT_MINER_DATA_DIR}" \
 		"${RT_MINER_LOGS_DIR}" \
 		"${RT_MINER_TMP_DIR}" && \
-	find "${RT_MINER_DIR}" "${RT_MINER_CONFIGS_DIR}" "${RT_MINER_DATA_DIR}" -type d -exec chmod -c 770 {} + && \
-	find "${RT_MINER_DIR}" "${RT_MINER_CONFIGS_DIR}" "${RT_MINER_DATA_DIR}" -type d -exec chmod -c ug+s {} + && \
+	find "${RT_MINER_DIR}" "${RT_MINER_CONFIG_DIR}" "${RT_MINER_DATA_DIR}" -type d -exec chmod -c 770 {} + && \
+	find "${RT_MINER_DIR}" "${RT_MINER_CONFIG_DIR}" "${RT_MINER_DATA_DIR}" -type d -exec chmod -c ug+s {} + && \
 	find "${RT_MINER_LOGS_DIR}" "${RT_MINER_TMP_DIR}" -type d -exec chmod -c 775 {} + && \
 	find "${RT_MINER_LOGS_DIR}" "${RT_MINER_TMP_DIR}" -type d -exec chmod -c +s {} +
 
