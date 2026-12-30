@@ -1,10 +1,5 @@
 import os
-import sys
-
-if sys.version_info >= (3, 11):
-    from typing import Self
-else:
-    from typing_extensions import Self
+from typing import Self
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
@@ -21,10 +16,10 @@ class MinerMainConfig(BaseConfig):
     LOGS_DIR: str = Field(default="/var/log/agent-miner", min_length=1)
     CONFIG_DIR: str = Field(default="/etc/agent-miner", min_length=1)
     COMMIT_STORAGE_DIR: str = Field(default="{data_dir}/commits", min_length=3)
-    COMMIT_FILE_PATH: str | None = Field(
+    COMMIT_FILE_PATH: str = Field(
         default="{config_dir}/active_commit.yaml", min_length=1
     )
-    PAT_FILE_PATH: str | None = Field(
+    PAT_FILE_PATH: str = Field(
         default="{config_dir}/personal_access_token.txt", min_length=1
     )
     CORE_API_URL: str = Field(

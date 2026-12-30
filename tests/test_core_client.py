@@ -1,8 +1,10 @@
 import base64
 import json
+from typing import Any, cast
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+import requests
 
 from miner._base import CoreApiClient, SubmissionStore
 
@@ -19,7 +21,7 @@ class _Response:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise requests.HTTPError(response=self)
+            raise requests.HTTPError(response=cast(Any, self))
 
 
 class _Hotkey:
@@ -45,7 +47,7 @@ class _Session:
             return _Response({"nonce": "nonce-value"})
         return _Response(
             {
-                "access_token": "jwt",
+                "access_token": "jwt",  # nosec B105 - dummy token
                 "expires_in": 900,
                 "scopes": [
                     "commits:submit",
@@ -71,7 +73,10 @@ def test_wallet_auth_and_rsa_pat_encryption():
     )
     session = _Session(public_pem)
     client = CoreApiClient(
-        "https://core.example/api/v1", _Wallet(), session=session, timeout=3
+        "https://core.example/api/v1",
+        cast(Any, _Wallet()),
+        session=cast(Any, session),
+        timeout=3,
     )
 
     client.authenticate()
@@ -79,9 +84,7 @@ def test_wallet_auth_and_rsa_pat_encryption():
 
     assert result["id"] == "reg-1"
     verify_call = session.requests[1]
-    assert verify_call[2]["json"]["signature"] == (
-        b"signature:nonce-value".hex()
-    )
+    assert verify_call[2]["json"]["signature"] == (b"signature:nonce-value".hex())
     encrypted = session.requests[-1][2]["json"]["encrypted_pat"]
     plaintext = private_key.decrypt(
         base64.b64decode(encrypted),

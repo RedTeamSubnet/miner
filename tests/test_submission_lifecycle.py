@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from miner._base import SubmissionStore
 from miner._core import Miner
 
@@ -19,7 +21,7 @@ class _CoreApi:
 def _miner(store: SubmissionStore, core_api: _CoreApi) -> Miner:
     miner = Miner.__new__(Miner)
     miner.submissions = store
-    miner.core_api = core_api
+    miner.core_api = cast(Any, core_api)
     return miner
 
 

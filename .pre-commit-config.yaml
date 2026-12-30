@@ -40,7 +40,11 @@ repos:
       - id: check-yaml
         name: "📄 check-yaml - Validate YAML files"
         files: \.ya?ml$
-        exclude: ^mkdocs\.ya?ml$
+        exclude: ^(mkdocs\.ya?ml|templates/compose/compose\.override\.dev\.yml)$
+      - id: check-yaml
+        name: "📄 check-yaml (compose) - Validate syntax of YAML files with compose tags"
+        files: ^templates/compose/compose\.override\.dev\.yml$
+        args: ["--unsafe"] # syntax-only check: compose merge tags like `!override` are not standard YAML tags
       - id: end-of-file-fixer
         name: "📄 end-of-file-fixer - Ensure files end with a newline"
         exclude: |
@@ -105,7 +109,7 @@ repos:
 
   # --- Shell scripts ---
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
         name: "🐚 shellcheck - Lint shell scripts"
@@ -113,7 +117,7 @@ repos:
 
   # --- Markdown ---
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.49.1
+    rev: v0.50.1
     hooks:
       - id: markdownlint
         name: "📝 markdownlint - Lint markdown files"
@@ -123,14 +127,14 @@ repos:
 
   # --- Python ---
   - repo: https://github.com/psf/black
-    rev: 26.10.0
+    rev: 26.12.0
     hooks:
       - id: black
         name: "🐍 black - Format python code"
         files: \.pyi?$
 
   - repo: https://github.com/asottile/pyupgrade
-    rev: v3.21.2
+    rev: v3.22.0
     hooks:
       - id: pyupgrade
         name: "🐍 pyupgrade - Upgrade python syntax"
@@ -138,7 +142,7 @@ repos:
         files: \.pyi?$
 
   - repo: https://github.com/PyCQA/flake8
-    rev: 7.4.1
+    rev: 7.5.0
     hooks:
       - id: flake8
         name: "🐍 flake8 - Lint python code"

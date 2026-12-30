@@ -1,10 +1,5 @@
 import os
-import sys
-
-if sys.version_info >= (3, 11):
-    from typing import Self
-else:
-    from typing_extensions import Self
+from typing import Self
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
@@ -33,9 +28,7 @@ class BittensorConfig(BaseConfig):
     @model_validator(mode="after")
     def _resolve(self) -> Self:
         if self.SUBTENSOR_NETWORK is None:
-            self.SUBTENSOR_NETWORK = (
-                f"{self.SUBTENSOR_WS_SCHEME}://{self.SUBTENSOR_HOST}:{self.SUBTENSOR_WS_PORT}"
-            )
+            self.SUBTENSOR_NETWORK = f"{self.SUBTENSOR_WS_SCHEME}://{self.SUBTENSOR_HOST}:{self.SUBTENSOR_WS_PORT}"
         self.WALLETS_DIR = os.path.expanduser(self.WALLETS_DIR)
 
         v_upper = self.LOGGING_LEVEL.upper()

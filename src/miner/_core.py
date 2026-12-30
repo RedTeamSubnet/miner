@@ -45,8 +45,10 @@ class Miner:
     def setup_logging(self) -> None:
         # bittensor v11 removed bt.logging; use stdlib logging under the 'bittensor' namespace.
         level_name = self.bittensor_config.LOGGING_LEVEL
-        level = logging.DEBUG if level_name in ("DEBUG", "TRACE") else getattr(
-            logging, level_name, logging.INFO
+        level = (
+            logging.DEBUG
+            if level_name in ("DEBUG", "TRACE")
+            else getattr(logging, level_name, logging.INFO)
         )
         logging.basicConfig(
             level=logging.INFO,
@@ -67,7 +69,9 @@ class Miner:
             hotkey=self.miner_config.HOTKEY_NAME,
             path=self.bittensor_config.WALLETS_DIR,
         )
-        self.subtensor = bt.Subtensor(network=self.bittensor_config.SUBTENSOR_NETWORK)
+        network = self.bittensor_config.SUBTENSOR_NETWORK
+        assert network is not None  # always resolved by BittensorConfig
+        self.subtensor = bt.Subtensor(network=network)
         self.metagraph = self._fetch_metagraph()
         self._check_registration()
 
@@ -195,8 +199,7 @@ class Miner:
     def _submit_current(self, commits: dict[str, str]) -> None:
         for challenge, plain_commit in commits.items():
             pending = self.submissions.entries.get(challenge)
-            pending_commit = pending.get("plain_commit") if pending else None
-            if pending_commit != plain_commit:
+            if pending is None or pending.get("plain_commit") != plain_commit:
                 pending = self._new_pending(challenge, plain_commit)
                 self.submissions.entries[challenge] = pending
                 self.submissions.save()
