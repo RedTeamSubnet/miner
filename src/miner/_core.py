@@ -24,6 +24,11 @@ _COMMIT_RE = re.compile(
 )
 
 
+def _is_temporary(status: int | None) -> bool:
+    """Whether a request that failed with this HTTP status may succeed later."""
+    return status is None or status >= 500 or status in {409, 429}
+
+
 class Miner:
     def __init__(self):
         self.bittensor_config = BittensorConfig()
@@ -157,6 +162,7 @@ class Miner:
             json={"username": username, "password": pat},
             timeout=self.miner_config.CORE_API_TIMEOUT,
         )
+        self._check_docker_available(response)
         if response.status_code != 200:
             raise ValueError(
                 f"Docker Hub PAT verification failed with status {response.status_code}"
@@ -167,8 +173,12 @@ class Miner:
             repository = match.group("repository")
             visibility = requests.get(
                 f"https://registry-1.docker.io/v2/{username}/{repository}/tags/list",
+                headers={
+                    "Authorization": f"Bearer {self._anonymous_token(username, repository)}"
+                },
                 timeout=self.miner_config.CORE_API_TIMEOUT,
             )
+            self._check_docker_available(visibility)
             if visibility.status_code == 200:
                 raise ValueError(f"Docker repository must be private: {repository}")
             if visibility.status_code != 401:
@@ -176,6 +186,35 @@ class Miner:
                     f"Could not verify Docker repository {repository}: "
                     f"status {visibility.status_code}"
                 )
+
+    def _anonymous_token(self, username: str, repository: str) -> str:
+        """Token of a user who is not logged in: it opens public repositories only.
+
+        Without any token the registry answers 401 for public repositories too.
+        """
+        response = requests.get(
+            "https://auth.docker.io/token",
+            params={
+                "service": "registry.docker.io",
+                "scope": f"repository:{username}/{repository}:pull",
+            },
+            timeout=self.miner_config.CORE_API_TIMEOUT,
+        )
+        self._check_docker_available(response)
+        if response.status_code != 200:
+            raise ValueError(
+                f"Could not verify Docker repository {repository}: "
+                f"token status {response.status_code}"
+            )
+        return response.json()["token"]
+
+    @staticmethod
+    def _check_docker_available(response: requests.Response) -> None:
+        """Raise an error that ``run`` retries if Docker Hub fails temporarily."""
+        if _is_temporary(response.status_code):
+            raise requests.RequestException(
+                f"Docker Hub is unavailable (status {response.status_code})"
+            )
 
     def _sync_registry(self, username: str, pat: str, commits: dict[str, str]) -> None:
         fingerprint = hashlib.sha256(
@@ -197,26 +236,46 @@ class Miner:
         }
 
     def _submit_current(self, commits: dict[str, str]) -> None:
-        for challenge, plain_commit in commits.items():
-            pending = self.submissions.entries.get(challenge)
-            if pending is None or pending.get("plain_commit") != plain_commit:
-                pending = self._new_pending(challenge, plain_commit)
-                self.submissions.entries[challenge] = pending
-                self.submissions.save()
+        """Submit every commit that is not submitted yet.
 
-            if pending.get("commit_id"):
-                continue
-            result = self.core_api.submit_commit(
-                challenge,
-                pending["cipher_commit"],
-                pending["plain_commit"],
-            )
-            state = result["state"]
-            pending["commit_id"] = result["id"]
-            pending["state"] = state
-            pending["committed_at"] = result["committed_at"]
+        A challenge that fails does not hold back the others. Afterwards one of the
+        errors is raised, a temporary one if there is any, so that ``run`` retries.
+        """
+        temporary: list[requests.HTTPError] = []
+        rejected: list[requests.HTTPError] = []
+        for challenge, plain_commit in commits.items():
+            try:
+                self._submit_one(challenge, plain_commit)
+            except requests.HTTPError as err:
+                status = err.response.status_code if err.response is not None else None
+                # These concern the miner or the connection, not this challenge.
+                if status in {None, 401, 403, 429}:
+                    raise
+                logger.error(f"Commit for challenge {challenge} failed: {err}")
+                (temporary if _is_temporary(status) else rejected).append(err)
+        if errors := temporary + rejected:
+            raise errors[0]
+
+    def _submit_one(self, challenge: str, plain_commit: str) -> None:
+        pending = self.submissions.entries.get(challenge)
+        if not isinstance(pending, dict) or pending.get("plain_commit") != plain_commit:
+            pending = self._new_pending(challenge, plain_commit)
+            self.submissions.entries[challenge] = pending
             self.submissions.save()
-            logger.info(f"Submitted commit for challenge {challenge}.")
+
+        if pending.get("commit_id"):
+            return
+        result = self.core_api.submit_commit(
+            challenge,
+            pending["cipher_commit"],
+            pending["plain_commit"],
+        )
+        state = result["state"]
+        pending["commit_id"] = result["id"]
+        pending["state"] = state
+        pending["committed_at"] = result["committed_at"]
+        self.submissions.save()
+        logger.info(f"Submitted commit for challenge {challenge}.")
 
     def sync_once(self) -> None:
         commits = self._load_active_commits()
@@ -231,7 +290,10 @@ class Miner:
             < self.miner_config.METAGRAPH_SYNC_INTERVAL
         ):
             return
-        self.metagraph = self._fetch_metagraph()
+        try:
+            self.metagraph = self._fetch_metagraph()
+        except OSError as err:  # Socket, DNS and timeout errors.
+            raise bt.RpcConnectionError(str(err) or type(err).__name__) from err
         self._check_registration()
         self._last_metagraph_sync = time.monotonic()
 
@@ -250,13 +312,15 @@ class Miner:
                 response = err.response
                 status = response.status_code if response is not None else None
                 detail = response.text if response is not None else str(err)
-                if status is not None and status < 500 and status not in {409, 429}:
+                if not _is_temporary(status):
                     raise RuntimeError(
                         f"Core API rejected request ({status}): {detail}"
                     ) from err
                 logger.error(f"Core API sync failed; retrying: {detail}")
             except requests.RequestException as err:
                 logger.error(f"Network sync failed; retrying: {err}")
+            except bt.RpcConnectionError as err:
+                logger.error(f"Chain connection failed; retrying: {err}")
             # Flat retry delay (MAX_RETRY_DELAY, default 300s).
             self._stop_event.wait(self.miner_config.MAX_RETRY_DELAY)
 

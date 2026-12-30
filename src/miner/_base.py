@@ -145,18 +145,34 @@ class SubmissionStore:
     def load(self) -> None:
         if not self.path.exists():
             return
-        payload = json.loads(self.path.read_text(encoding="utf-8"))
+        try:
+            payload = json.loads(self.path.read_text(encoding="utf-8"))
+        except ValueError as err:
+            raise self._invalid(f"not valid JSON ({err})") from err
+        if not isinstance(payload, dict):
+            raise self._invalid(f"expected a JSON object, got {type(payload).__name__}")
         if not isinstance(payload.get("submissions"), dict):
-            raise ValueError(f"Invalid submission state file: {self.path}")
+            raise self._invalid("'submissions' is missing or not an object")
         self.entries = payload["submissions"]
+
+    def _invalid(self, reason: str) -> ValueError:
+        return ValueError(
+            f"Invalid submission state file {self.path}: {reason}. Repair the file, or "
+            "delete it to submit all active commits again."
+        )
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # Replaced in one step, so that a crash cannot leave a half-written file.
+        temporary = self.path.with_name(f"{self.path.name}.tmp")
         # State holds plain commits: owner-only, also when the file already exists.
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        os.chmod(self.path, 0o600)
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
+            os.chmod(temporary, 0o600)
             json.dump({"submissions": self.entries}, f, sort_keys=True)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary, self.path)
 
 
 __all__ = ["CoreApiClient", "SubmissionStore"]

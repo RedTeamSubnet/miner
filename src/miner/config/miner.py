@@ -1,8 +1,8 @@
 import os
-from typing import Self
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
+from typing_extensions import Self
 
 from .base import BaseConfig, ENV_PREFIX_MINER
 

@@ -1,8 +1,8 @@
 import os
-from typing import Self
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
+from typing_extensions import Self
 
 from .base import BaseConfig, ENV_PREFIX_BT
 
@@ -39,7 +39,7 @@ class BittensorConfig(BaseConfig):
         self.LOGGING_LEVEL = v_upper
         return self
 
-    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX_BT)
+    model_config = SettingsConfigDict(env_file=".env", env_prefix=ENV_PREFIX_BT)
 
 
 __all__ = ["BittensorConfig"]
