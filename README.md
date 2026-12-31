@@ -270,7 +270,7 @@ agent-miner/
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.11 (used by CI and the pre-commit hooks)
 - [pre-commit](https://pre-commit.com)
 
 ### Setup
@@ -279,9 +279,22 @@ agent-miner/
 # Install dev dependencies:
 python -m pip install -r ./requirements/requirements.dev.txt
 
-# Install pre-commit hooks:
-pre-commit install
+# Install the pre-commit git hook (once per clone):
+make install-hooks
+# Or:
+./scripts/pre-commit.sh --install
 ```
+
+The git hook is **required**: it checks every commit. Commit with this Python environment activated, because the `pyright` hook needs the installed dependencies.
+
+### Running pre-commit
+
+```sh
+# Run pre-commit on all files:
+make pre-commit
+```
+
+Pull requests to `main` and `dev` run both pre-commit and the tests. Version bumps run the tests first and stop if any of them fails.
 
 ### Running tests
 
